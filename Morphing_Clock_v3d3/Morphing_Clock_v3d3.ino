@@ -663,7 +663,10 @@ void OpenMeteo()
       
       if (httpCode2 > 0) {
         String payload2 = http2.getString();
-        DynamicJsonDocument doc2(512);
+        // AQI payload ~390 bytes; ArduinoJson are nevoie de payload + copie + overhead,
+        // deci 512 era insuficient pe ESP8266 si dadea NoMemory (meteo7/8/9 ramaneau goale).
+        // Marit la 1024 (la fel ca doc-ul meteo, care functioneaza corect).
+        DynamicJsonDocument doc2(1024);
         DeserializationError error2 = deserializeJson(doc2, payload2);
         
         if (!error2) {
@@ -693,7 +696,13 @@ void OpenMeteo()
           Serial.println("=========================================\n");
         
         } else {
-          Serial.println("Eroare la parsarea JSON pentru Aer");
+          Serial.print("Eroare la parsarea JSON pentru Aer: ");
+          Serial.println(error2.c_str());          // NoMemory / IncompleteInput / EmptyResponse / etc.
+          Serial.println("--- Payload primit ---");
+          Serial.println(payload2);                // vezi ce a returnat serverul
+          Serial.println("----------------------");
+          Serial.printf("Lungime payload: %d bytes\n", payload2.length());
+          Serial.printf("Memorie libera (heap): %u bytes\n", ESP.getFreeHeap());
         }
       } else {
         Serial.printf("Eroare HTTPS Aer: %s\n", http2.errorToString(httpCode2).c_str());
